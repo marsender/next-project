@@ -15,3 +15,9 @@ updates:
       # SDK 22+ targets Directus 12, directus-project stays on 11
       - dependency-name: '@directus/sdk'
         versions: ['>=22']
+      # Types follow the Node major that runs prod and CI
+      - dependency-name: '@types/node'
+        versions: ['>=25']
+      # eslint-config-next and typescript-eslint need typescript below 6.1
+      - dependency-name: 'typescript'
+        versions: ['>=6.1']
