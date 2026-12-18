@@ -79,6 +79,18 @@ npm run build
 npm run start
 ```
 
+## Deploy to prod
+
+The prod server runs the app with pm2 from [cmd/pm2.config.cjs](cmd/pm2.config.cjs), on port 3020. On the server, in the app folder, once the commits are pushed to `main`:
+
+```bash
+cmd/deploy.sh
+```
+
+[cmd/deploy.sh](cmd/deploy.sh) pulls `main`, installs the packages with `npm ci`, runs `npm run build` (lint included), restarts the `next-project` pm2 process, then checks that `/fr` and `/fr/login` answer 200. It checks first that it does not run as root, that `.env.local` exists, that the repo has no local changes and that pm2 knows the `next-project` process, and prints `STOP` otherwise. Then it stops at the first failing step and ends with `DEPLOY OK` or `DEPLOY FAILED`.
+
+`npm ci` installs the committed lockfile as is: the server's npm must match the version that wrote it. The site may answer errors while the packages install and the build runs, until the restart.
+
 ## Lint code
 
 ```bash
