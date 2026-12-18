@@ -43,7 +43,7 @@ main() {
 
 	step "Install dependencies"
 	# npm ci installs the committed lockfile as is, where npm install would rewrite it
-	npm ci
+	npm ci --no-fund --no-update-notifier
 
 	step "Build"
 	npm run build
