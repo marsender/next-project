@@ -9,6 +9,6 @@ export default createMiddleware(routing)
  * Redirections
  */
 export const config = {
-	// Run middleware on all relevant routes
+	// Run the proxy on all relevant routes
 	matcher: ['/((?!_next|.*\\..*|api).*)'],
 }
