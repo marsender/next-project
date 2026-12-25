@@ -20,7 +20,11 @@ const formSchema = z.object({
 type FormSchema = z.infer<typeof formSchema>
 type Theme = FormSchema['theme']
 
-export default function AccountForm() {
+type Props = {
+	assetsBaseUrl: string
+}
+
+export default function AccountForm({ assetsBaseUrl }: Props) {
 	const { data: session } = useSession()
 	const { setTheme: setNextTheme } = useTheme()
 	const [theme, setTheme, isLoading] = useAppState<Theme>('theme', 'system')
@@ -63,7 +67,7 @@ export default function AccountForm() {
 	return (
 		<Form {...form}>
 			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-				<Avatar className="mb-8" />
+				<Avatar assetsBaseUrl={assetsBaseUrl} className="mb-8" />
 				<FormField
 					control={form.control}
 					name="theme"

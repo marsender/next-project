@@ -2,19 +2,21 @@
 
 import { useRef, useState } from 'react'
 import Image from 'next/image'
+import { CircleUser } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useSession } from 'next-auth/react'
 
 import { directusUploadFiles } from '@/lib/directusUploadFiles'
 import { Button } from '@/components/ui/button'
 import useCustomToast from '@/hooks/useCustomToast'
-//import { getAssetURL } from '@/lib/directus'
 
 type Props = {
+	/** Passed by the server: DIRECTUS_URL is not available in the browser */
+	assetsBaseUrl: string
 	className?: string
 }
 
-export function Avatar({ className }: Props) {
+export function Avatar({ assetsBaseUrl, className }: Props) {
 	const t = useTranslations('AccountPage')
 	const { data: session, update } = useSession()
 	const [loading, setLoading] = useState(false)
@@ -43,15 +45,22 @@ export function Avatar({ className }: Props) {
 			}
 		}
 	}
-	//console.log('User: %o', session?.user)
-	//const avatarUrl = session?.user?.avatar ? getAssetURL(session.user.avatar) : '/default-avatar.png'
-	const avatar = session?.user?.avatar ? session.user.avatar : 'default-avatar.png'
-	const avatarUrl = 'https://directus.localhost/assets/' + avatar
+	const avatar = session?.user?.avatar
 
 	return (
 		<div className={`flex items-center space-x-4 ${className}`}>
 			<div className="relative h-24 w-24">
-				<Image src={avatarUrl} alt="User Avatar" fill sizes="96px" className="rounded-full object-cover" />
+				{avatar ? (
+					<Image
+						src={`${assetsBaseUrl}/${avatar}`}
+						alt="User Avatar"
+						fill
+						sizes="96px"
+						className="rounded-full object-cover"
+					/>
+				) : (
+					<CircleUser aria-hidden="true" strokeWidth={1} className="h-full w-full text-gray-400" />
+				)}
 			</div>
 			<div className="flex flex-col">
 				<Button asChild className="mb-2" disabled={loading}>

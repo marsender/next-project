@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server'
 //import { stateService } from '@/lib/directusState'
 
 import PageLayout from '@/components/pages/PageLayout'
+import { getAssetsBaseURL } from '@/lib/directus'
 
 import AccountForm from './form'
 
@@ -16,7 +17,7 @@ export default async function AccountPage({ params }: Props) {
 
 	return (
 		<PageLayout title={t('title')} subtitle={t('subtitle')}>
-			<AccountForm />
+			<AccountForm assetsBaseUrl={getAssetsBaseURL()} />
 			<div className="max-w-[490px]">
 				{t.rich('description', {
 					p: (chunks) => <p className="mt-4">{chunks}</p>,

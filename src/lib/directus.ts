@@ -84,13 +84,17 @@ export async function getDirectusClientWithTestUser({
 }
 
 // Directus url must be allowed in NextConfig images remotePatterns
-export function getAssetURL(id: string) {
+export function getAssetsBaseURL() {
 	const directusUrl = process.env.DIRECTUS_URL
 	if (!directusUrl) {
 		// Or return a fallback URL
 		throw new Error('`DIRECTUS_URL` is not set in your environment variables.')
 	}
-	return `${directusUrl}/assets/${id}`
+	return `${directusUrl}/assets`
+}
+
+export function getAssetURL(id: string) {
+	return `${getAssetsBaseURL()}/${id}`
 }
 
 // https://docs.directus.io/reference/files.html
