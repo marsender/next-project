@@ -2,11 +2,12 @@ import type { NextAuthOptions, User, Session } from 'next-auth'
 import type { JWT } from 'next-auth/jwt'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import { routes } from '@/lib/constants'
-import { getDirectusClient } from '@/lib/directus'
-import { readMe, refresh } from '@directus/sdk'
+import { createPublicDirectusClient } from '@/lib/directus'
+import { refreshDirectusTokens } from '@/lib/directusTokens'
+import { readMe } from '@directus/sdk'
 
-// Flag to prevent infinite loop during token refresh
-let isRefreshing = 0
+// Refresh the access token when it has less than this time left (Directus gives it 15 minutes)
+const REFRESH_BEFORE_MS = 14 * 60 * 1000
 
 /**
  * All requests to /api/auth/* (signIn, callback, signOut, etc.) will automatically be handled by NextAuth.js
@@ -25,7 +26,7 @@ export const authOptions: NextAuthOptions = {
 				const email: string = credentials?.email ?? ''
 				const password: string = credentials?.password ?? ''
 				try {
-					const directus = await getDirectusClient()
+					const directus = createPublicDirectusClient()
 					// See https://directus.io/docs/guides/auth/email-login
 					const authData = await directus.login({ email, password }, { mode: 'json' })
 					const user = (await directus.request(
@@ -80,112 +81,41 @@ export const authOptions: NextAuthOptions = {
 				return token
 			}
 
-			console.log('Before trigger: %s', trigger)
 			// Handle session updates
 			if (trigger === 'update' && session) {
 				token.user = { ...token.user, ...session.user }
 				return token
 			}
 
-			// Skip refresh if already refreshing to prevent infinite loop
-			if (isRefreshing === 1) {
-				console.log('IsRefreshing: %d', isRefreshing)
-				isRefreshing++
-			} else if (isRefreshing === 2) {
-				console.log('Already refreshing token, returning current token')
+			if (token.tokenExpires && token.tokenExpires - Date.now() > REFRESH_BEFORE_MS) {
 				return token
 			}
-
-			const delayBeforeTokenExpire = ((token.tokenExpires as number) - Date.now()) / (60 * 1000) - 14
-			console.log('Token expire delay: %o', token.tokenExpires, delayBeforeTokenExpire)
-
-			// Check if token needs refresh (with 1 minute buffer)
-			const shouldRefresh = !token.tokenExpires || delayBeforeTokenExpire < 0
-
-			if (shouldRefresh) {
-				console.log('Token needs refresh, current time:', Date.now(), 'token expires:', token.tokenExpires)
-				const refreshToken = await refreshAccessToken(token)
-				console.log('NEW refreshToken: %o', refreshToken)
-				return refreshToken
-			}
-
-			console.log('Token still valid, returning existing token')
-			return token
+			return await refreshAccessToken(token)
 		},
 		async session({ session, token }: { session: Session; token: JWT }) {
 			session.accessToken = token.accessToken as string | undefined
 			session.error = token.error as string | undefined
 
 			if (token.user) {
-				session.user = {
-					...token.user,
-					// Ensure all user properties are properly typed
-					id: token.user.id,
-					email: token.user.email,
-					first_name: token.user.first_name,
-					last_name: token.user.last_name,
-				} as User
+				// The session is sent to the browser: leave out the tokens received at login
+				const user = { ...token.user }
+				delete user.access_token
+				delete user.refresh_token
+				delete user.token_expires
+				session.user = user
 			}
 
 			return session
 		},
 	},
-	events: {
-		async signIn(message) {
-			console.log('Next auth signIn message: %o', message)
-		},
-		async signOut(message) {
-			console.log('Next auth signOut message: %o', message)
-		},
-	},
 }
 
 async function refreshAccessToken(token: JWT): Promise<JWT> {
-	// Set refreshing flag to prevent infinite loop
-	if (isRefreshing) {
-		console.log('Refresh already in progress, returning current token')
-		return token
-	}
-
-	isRefreshing = 1
-	console.log('Starting token refresh... with %o', token.refreshToken)
-
 	try {
-		// Create a new Directus client for the refresh call
-		const directus = await getDirectusClient() // { useExisting: false }
-
-		// See https://directus.io/docs/guides/auth/email-login
-		// Use the refresh token from the token object
-		// Note: Directus SDK's refresh() method should automatically use the stored refresh token
-		// But we need to ensure the SDK has access to it
-		// const refreshedTokens = await directus.request(
-		// 	withOptions(refresh(), {
-		// 		body: JSON.stringify({
-		// 			refresh_token: token.refreshToken,
-		// 		}),
-		// 	}),
-		// )
-		//const refreshedTokens = await directus.request(refresh())
-		const refreshedTokens = await directus.request(refresh({ mode: 'json', refresh_token: token.refreshToken }))
-		console.log('refreshedTokens: %o', refreshedTokens)
-
-		// console.log('Token refresh successful:', {
-		// 	hasAccessToken: !!refreshedTokens.access_token,
-		// 	hasRefreshToken: !!refreshedTokens.refresh_token,
-		// 	expires: refreshedTokens.expires,
-		// })
-
-		// Calculate new expiration time
-		// Directus typically returns expires_in in seconds, convert to milliseconds timestamp
-		const tokenExpires = Date.now() + (refreshedTokens.expires ?? 900) * 1000
-
-		return {
-			...token,
-			accessToken: refreshedTokens.access_token ?? undefined,
-			tokenExpires: tokenExpires,
-			refreshToken: refreshedTokens.refresh_token ?? token.refreshToken, // Fallback to old refresh token if new one not provided
-			error: undefined, // Clear any previous errors
+		if (!token.refreshToken) {
+			throw new Error('No refresh token in the session')
 		}
+		return { ...token, ...(await refreshDirectusTokens(token.refreshToken)), error: undefined }
 	} catch (error) {
 		console.error('Failed to refresh access token:', error)
 
@@ -194,8 +124,5 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
 			...token,
 			error: 'RefreshAccessTokenError',
 		}
-	} finally {
-		// Always reset the refreshing flag
-		isRefreshing = 0
 	}
 }

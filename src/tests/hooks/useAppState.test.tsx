@@ -8,8 +8,8 @@ import { TANSTACK_USER_STATES_ID, useAppState } from '@/hooks/useAppState'
 import messages from '../../../messages/en.json'
 import { USER_STATES_COLLECTION, stateService } from '@/lib/directusState'
 import { deleteItems, readItems } from '@directus/sdk'
-import { getCurrentUser } from '@/lib/sessions' // This is mocked
-import { getDirectusClientWithTestUser } from '@/lib/directus'
+import { getSession } from '@/lib/sessions' // This is mocked
+import { loginDirectusTestUser } from '../directusTestUser'
 
 // This test suite performs integration tests against a real Directus database.
 // Ensure your test environment is configured to connect to a test Directus instance.
@@ -19,7 +19,7 @@ vi.mock('next-auth/react')
 vi.mock('@/lib/sessions')
 
 const mockUseSession = vi.mocked(useSession)
-const mockGetCurrentUser = vi.mocked(getCurrentUser)
+const mockGetSession = vi.mocked(getSession)
 const queryClient = new QueryClient({
 	defaultOptions: {
 		// Disable retries to prevent tests from timing out
@@ -36,18 +36,15 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 	</NextIntlClientProvider>
 )
 
-const directus = await getDirectusClientWithTestUser({ withToken: false })
+const { accessToken, directus } = await loginDirectusTestUser()
 
 describe('useAppState', () => {
 	const testUserId: string = '3b490daf-9b84-4271-9cf7-38218e702640'
 	const testKey: string = 'use-app-state-test-key'
 	const mockSession: Session = {
 		user: { id: testUserId, name: 'Test User', email: 'test@example.com' },
+		accessToken,
 		expires: '1',
-	}
-
-	const mockUser = {
-		id: testUserId,
 	}
 
 	beforeEach(() => {
@@ -55,7 +52,7 @@ describe('useAppState', () => {
 		vi.clearAllMocks()
 		// Clear the query cache before each test to ensure tests are isolated
 		queryClient.clear()
-		mockGetCurrentUser.mockResolvedValue(mockUser)
+		mockGetSession.mockResolvedValue(mockSession)
 	})
 
 	// Cleanup: delete any states created for this user and key during the tests

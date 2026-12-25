@@ -1,7 +1,6 @@
 import { getLocale } from 'next-intl/server'
 
 import directusGlobal from '@/lib/directusGlobal'
-import { getCurrentUser } from '@/lib/sessions'
 import type { Global } from '@/lib/directusGlobalTypes'
 
 // This test suite performs integration tests against a real Directus database.
@@ -11,15 +10,9 @@ vi.mock('next-intl/server', () => ({
 	getLocale: vi.fn(),
 }))
 
-vi.mock('@/lib/sessions', () => ({
-	getSession: vi.fn(),
-	getCurrentUser: vi.fn(),
-}))
-
 describe('directusGlobal', () => {
 	it('Fetch directus global translations for the french locale', async () => {
 		vi.mocked(getLocale).mockResolvedValue('fr')
-		vi.mocked(getCurrentUser).mockResolvedValue(undefined)
 
 		const result: Global = await directusGlobal()
 

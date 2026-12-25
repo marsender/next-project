@@ -2,11 +2,11 @@
 
 import { registerUser } from '@directus/sdk'
 import { NextResponse } from 'next/server'
-import { getDirectusClient } from '@/lib/directus'
+import { createPublicDirectusClient } from '@/lib/directus'
 
 export async function POST(request: Request) {
 	try {
-		const directus = await getDirectusClient()
+		const directus = createPublicDirectusClient()
 
 		const { first_name, last_name, email, password } = await request.json()
 		await directus.request(registerUser(email, password, { first_name, last_name }))

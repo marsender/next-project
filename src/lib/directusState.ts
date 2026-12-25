@@ -1,5 +1,5 @@
-import { getDirectusClient } from '@/lib/directus'
-import { getCurrentUser } from '@/lib/sessions'
+import { createUserDirectusClient } from '@/lib/directus'
+import { getSession } from '@/lib/sessions'
 import { createItem, readItems, updateItem } from '@directus/sdk'
 
 export const USER_STATES_COLLECTION = 'user_states'
@@ -22,14 +22,14 @@ interface UserStateItem {
 export const stateService = {
 	async getUserState<T extends JSONValue>(key: string): Promise<T | null> {
 		try {
-			const user = await getCurrentUser()
-			if (!user?.id) {
+			const session = await getSession()
+			if (!session?.user?.id) {
 				// Don't throw an error if the user is unauthenticated, but return null
 				return null
 			}
+			const { user, accessToken } = session
 
-			const directus = await getDirectusClient()
-			//console.log('Directus token: %s', await directus.getToken())
+			const directus = createUserDirectusClient(accessToken)
 			const response = await directus.request(
 				readItems(USER_STATES_COLLECTION, {
 					filter: {
@@ -73,13 +73,13 @@ export const stateService = {
 
 	async setUserState<T extends JSONValue>(key: string, value: T): Promise<void> {
 		try {
-			const user = await getCurrentUser()
-			if (!user?.id) {
+			const session = await getSession()
+			if (!session?.user?.id) {
 				throw new Error('Set user state: user not authenticated')
 			}
+			const { user, accessToken } = session
 
-			const directus = await getDirectusClient()
-			//console.log('Directus token: %s', await directus.getToken())
+			const directus = createUserDirectusClient(accessToken)
 			// Check if state exists
 			const response = await directus.request(
 				readItems(USER_STATES_COLLECTION, {

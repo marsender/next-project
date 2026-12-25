@@ -1,7 +1,7 @@
 'use server'
 
 import { readItems } from '@directus/sdk'
-import { getDirectusClient, getLanguageCode } from '@/lib/directus'
+import { createPublicDirectusClient, getLanguageCode } from '@/lib/directus'
 import type {
 	BlockHero,
 	BlockRichText,
@@ -58,7 +58,7 @@ function filterBlocks(blocks: Blocks[], languageCode: string): (BlockHero | Bloc
 async function directusPage(slug: string): Promise<Page> {
 	try {
 		const languageCode = await getLanguageCode()
-		const directus = await getDirectusClient()
+		const directus = createPublicDirectusClient()
 
 		const response = await directus.request(
 			readItems('pages', {

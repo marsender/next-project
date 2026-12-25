@@ -1,96 +1,41 @@
 import { authentication, createDirectus, rest, staticToken } from '@directus/sdk'
 import { getLocale } from 'next-intl/server'
-import type { AuthenticationClient, DirectusClient, RestClient } from '@directus/sdk'
-import { getCurrentUser } from './sessions'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Schema = any
 
-// See https://directus.io/docs/guides/connect/sdk
-let directus: (DirectusClient<Schema> & RestClient<Schema> & AuthenticationClient<Schema>) | null = null
-
-/**
- * Returns a Directus SDK instance.
- * If a user is authenticated, the token authentication is done
- * Otherwise, the authentication has to be done
- *
- * @returns The Directus SDK instance.
- */
-//export async function getDirectusClient({ useExisting = true }: { useExisting?: boolean } = {}): Promise<
-export async function getDirectusClient(): Promise<
-	DirectusClient<Schema> & RestClient<Schema> & AuthenticationClient<Schema>
-> {
-	//if (useExisting && directus) {
-	if (directus) {
-		return directus
-	}
-
+function getDirectusURL(): string {
 	const directusUrl = process.env.DIRECTUS_URL
 	if (!directusUrl) {
 		throw new Error('`DIRECTUS_URL` is not set in your environment variables. Please add it to your `.env.local` file.')
 	}
-
-	// If the user is authenticated, use the token
-	const user = await getCurrentUser()
-	if (user?.access_token) {
-		//console.log('getDirectusClient with user access token: %o', user)
-		directus = createDirectus(directusUrl)
-			.with(authentication('json'))
-			.with(staticToken(user.access_token))
-			.with(rest())
-		return directus
-	}
-
-	directus = createDirectus(directusUrl).with(authentication('json')).with(rest())
-
-	return directus
+	return directusUrl
 }
 
-export async function getDirectusClientWithTestUser({
-	withToken,
-}: {
-	withToken: boolean
-}): Promise<DirectusClient<Schema> & RestClient<Schema>> {
-	const email = process.env.DIRECTUS_EMAIL
-	if (!email) {
-		throw new Error(
-			'`DIRECTUS_EMAIL` is not set in your environment variables. Please add it to your `.env.test.local` file.',
-		)
-	}
-	const password = process.env.DIRECTUS_PASSWORD
-	if (!password) {
-		throw new Error(
-			'`DIRECTUS_PASSWORD` is not set in your environment variables. Please add it to your `.env.test.local` file.',
-		)
-	}
+// See https://directus.io/docs/guides/connect/sdk
+// A client holds the tokens of one user: never keep one in a module variable, the server shares it between visitors.
 
-	const client = await getDirectusClient() // { useExisting: false }
-	const authData = await client.login({ email, password }, { mode: 'json' })
-	if (!authData?.access_token) {
-		throw new Error('`DIRECTUS_ACCESS_TOKEN` is not available.')
-	}
+/** Client without credentials, for public content and for login, register and password requests. */
+export function createPublicDirectusClient() {
+	return (
+		createDirectus<Schema>(getDirectusURL())
+			// NextAuth refreshes the tokens: a refresh by the SDK would invalidate the refresh token of the session
+			.with(authentication('json', { autoRefresh: false }))
+			.with(rest())
+	)
+}
 
-	if (withToken) {
-		const directusUrl = process.env.DIRECTUS_URL
-		if (!directusUrl) {
-			throw new Error(
-				'`DIRECTUS_URL` is not set in your environment variables. Please add it to your `.env.local` file.',
-			)
-		}
-		return createDirectus(directusUrl).with(staticToken(authData.access_token)).with(rest())
+/** Client acting as the user who owns the access token, see `accessToken` in the session. */
+export function createUserDirectusClient(accessToken: string | undefined) {
+	if (!accessToken) {
+		throw new Error('Directus user client: no access token in the session')
 	}
-
-	return client
+	return createDirectus<Schema>(getDirectusURL()).with(staticToken(accessToken)).with(rest())
 }
 
 // Directus url must be allowed in NextConfig images remotePatterns
 export function getAssetsBaseURL() {
-	const directusUrl = process.env.DIRECTUS_URL
-	if (!directusUrl) {
-		// Or return a fallback URL
-		throw new Error('`DIRECTUS_URL` is not set in your environment variables.')
-	}
-	return `${directusUrl}/assets`
+	return `${getDirectusURL()}/assets`
 }
 
 export function getAssetURL(id: string) {

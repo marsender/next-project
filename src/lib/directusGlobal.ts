@@ -1,7 +1,7 @@
 'use server'
 
 import { readSingleton } from '@directus/sdk'
-import { getDirectusClient, getLanguageCode } from '@/lib/directus'
+import { createPublicDirectusClient, getLanguageCode } from '@/lib/directus'
 import type { Global, Translations } from '@/lib/directusGlobalTypes'
 
 const emptyTranslation: Global = {
@@ -22,7 +22,7 @@ const emptyTranslation: Global = {
 async function directusGlobal(): Promise<Global> {
 	try {
 		const languageCode = await getLanguageCode()
-		const directus = await getDirectusClient()
+		const directus = createPublicDirectusClient()
 
 		const globalItem = await directus.request<Translations>(
 			readSingleton('global', {

@@ -1,16 +1,17 @@
 import { createItem, deleteItems, readItems } from '@directus/sdk'
-import { getDirectusClientWithTestUser } from '@/lib/directus'
 import { USER_STATES_COLLECTION, stateService } from '@/lib/directusState'
-import { getCurrentUser } from '@/lib/sessions'
-import { User } from 'next-auth'
+import { getSession } from '@/lib/sessions'
+import { Session } from 'next-auth'
+
+import { loginDirectusTestUser } from './directusTestUser'
 
 // This test suite performs integration tests against a real Directus database.
 // Ensure your test environment is configured to connect to a test Directus instance.
 
 vi.mock('@/lib/sessions')
-const mockGetCurrentUser = vi.mocked(getCurrentUser)
+const mockGetSession = vi.mocked(getSession)
 
-const directus = await getDirectusClientWithTestUser({ withToken: true })
+const { accessToken, directus } = await loginDirectusTestUser()
 
 describe('stateService', () => {
 	// Use a valid test user ID
@@ -18,8 +19,10 @@ describe('stateService', () => {
 	const testKey: string = 'state-service-test-key'
 	const createdStateIds: string[] = []
 
-	const mockUser: User = {
-		id: testUserId,
+	const mockSession: Session = {
+		user: { id: testUserId },
+		accessToken,
+		expires: '1',
 	}
 
 	afterAll(async () => {
@@ -31,11 +34,11 @@ describe('stateService', () => {
 	})
 
 	beforeEach(() => {
-		mockGetCurrentUser.mockResolvedValue(mockUser)
+		mockGetSession.mockResolvedValue(mockSession)
 	})
 
 	it('should return null when getting a state that does not exist', async () => {
-		mockGetCurrentUser.mockResolvedValue(mockUser)
+		mockGetSession.mockResolvedValue(mockSession)
 		const state = await stateService.getUserState('non-existent-key')
 		expect(state).toBeNull()
 	})
@@ -92,7 +95,7 @@ describe('stateService', () => {
 
 	it('should not throw an error if the API fails, but return null', async () => {
 		// Mock that no user is logged in
-		mockGetCurrentUser.mockResolvedValue(undefined)
+		mockGetSession.mockResolvedValue(null)
 		const result = await stateService.getUserState('any-key')
 		expect(result).toBeNull()
 	})

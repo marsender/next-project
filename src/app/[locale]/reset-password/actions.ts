@@ -2,7 +2,7 @@
 
 import { passwordReset } from '@directus/sdk'
 import { getTranslations } from 'next-intl/server'
-import { getDirectusClient } from '@/lib/directus'
+import { createPublicDirectusClient } from '@/lib/directus'
 
 export async function directusPasswordReset(formData: FormData, token: string) {
 	const t = await getTranslations('RequestResetForm')
@@ -17,7 +17,7 @@ export async function directusPasswordReset(formData: FormData, token: string) {
 	}
 
 	try {
-		const directus = await getDirectusClient()
+		const directus = createPublicDirectusClient()
 		await directus.request(passwordReset(token, newPassword))
 		return { success: t('successMessage') }
 	} catch (error) {
