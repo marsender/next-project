@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next'
 import createNextIntlPlugin from 'next-intl/plugin'
 
+import { isLocalhost } from './src/lib/isLocalhost'
+
 const parsed = new URL(`${process.env.DIRECTUS_URL}`)
 const withNextIntl = createNextIntlPlugin()
 
@@ -24,6 +26,8 @@ const nextConfig: NextConfig = {
 				pathname: '/assets/*',
 			},
 		],
+		// Next refuses images from private IPs (SSRF protection): lift it only for a local Directus
+		dangerouslyAllowLocalIP: isLocalhost(parsed.hostname),
 	},
 	// Add this section to configure allowedDevOrigins
 	allowedDevOrigins: ['http://localhost:3002', 'http://172.17.0.2'],
